@@ -50,7 +50,7 @@ jobs:
         run: python -m compileall rootfs/app tests
 
   browser-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.58 supports Chromium on this runner.
     timeout-minutes: 15
     steps:
       - name: Check out repository
