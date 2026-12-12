@@ -340,6 +340,12 @@ Each feature has an `enabled` setting. `silent` suppresses Telegram's notificati
 
 If an image is unavailable, the text still arrives. A definite temporary Telegram rejection can retry the image without repeating the text or an accepted album. An uncertain delivery is not resent automatically. Images remain in the chat with automatic notifications when you navigate the menu.
 
+**What changed in the schedule?** This feature is available in the `main` branch and will ship after Bot 0.5.0-rc9. Enable automatic schedule images to use it. Images you open from the bot menu show the current schedule without change highlights.
+
+The legend below the grid explains the colours. **Pale red** marks added outage time, **pale green** marks cancelled time, and **amber** shows unchanged outages. If an outage moves from 12:00–15:00 to 12:15–15:30, only 12:00–12:15 turns green and 15:00–15:30 turns red. The list below shows the current interval, 12:15–15:30.
+
+The first image sets the starting point. The bot compares confirmed intervals with the last image it successfully sent or updated for the same profile, recipient, group and date. It skips missing data and forecasts. Highlights stay visible as the time marker moves and after restarts, until the next schedule change.
+
 **Keep the latest automatic graph current.** Enable **Notifications → “Оновлювати останній графік за сьогодні” (Update the latest graph for today)**. This separate feature is off by default. Choose **Оновлення зображення, хв**: 5 minutes by default, from 1 to 60. Image attachments and either schedule-change or group-change notifications must also be enabled.
 
 The bot replaces the picture and caption in the latest automatic graph for **today**, including all its album pages. It moves the current-time line and fades elapsed time without posting another message. Only that profile’s recipient sees its own graph. Previous notifications and manual menu images are not updated. Tomorrow’s image starts updating when its date becomes today; yesterday’s images stop. The message references and update interval survive app restarts. After upgrading, tracking starts with newly delivered automatic graphs.

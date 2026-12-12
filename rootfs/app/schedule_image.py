@@ -16,6 +16,8 @@ GRID_LEFT = 156
 GRID_RIGHT = 28
 GRID_TOP = 210
 BAR_HEIGHT = 34
+CHANGE_COLORS = {"added": "#f3cbd0", "removed": "#cce6d6"}
+CHANGE_LABELS = {"added": "Додано відключення", "removed": "Скасовано відключення"}
 
 COLORS = {
     "outage": "#e9a63b",
@@ -223,6 +225,7 @@ def render_schedule(
     now=None,
     width=PAGE_WIDTH,
     general=False,
+    changes=None,
 ):
     """An uninterrupted day table, followed by a separate per-group range key."""
     from provider_notice import image_notice
@@ -248,6 +251,7 @@ def render_schedule(
     ]
     table_bottom = grid_top + BAR_HEIGHT * len(rows)
     legend_top = table_bottom + 22
+    has_changes = any((changes or {}).get(row["id"]) for row in rows)
     detail_top = legend_top + 104
     footer = detail_top + sum(detail_heights) + 16
     height = footer + 70
@@ -341,6 +345,16 @@ def render_schedule(
             fill="#006b8d" if highlight else "#243442",
         )
         paint_timeline(draw, day, row, left, y, plot_width, BAR_HEIGHT)
+        for part in (changes or {}).get(row["id"], []):
+            x0 = round(left + part["start"] / duration * plot_width)
+            x1 = round(left + part["end"] / duration * plot_width)
+            if x1 <= x0:
+                continue
+            draw.rectangle((x0, y + 2, x1 - 1, y + BAR_HEIGHT - 2), fill=CHANGE_COLORS[part["kind"]])
+            for minute in range(0, duration, 60):
+                edge = round(left + minute / duration * plot_width)
+                if x0 <= edge < x1:
+                    draw.line((edge, y + 2, edge, y + BAR_HEIGHT - 2), fill="#adbcc3")
         draw.line((24, y, left, y), fill="#d4dfe4")
 
     cursor_x = (
@@ -380,10 +394,15 @@ def render_schedule(
             )
     draw.rectangle((24, grid_top, width - right, table_bottom), outline="#91a8b4")
 
-    for i, (kind, label) in enumerate(LABELS.items()):
-        x, y = 24 + (i % 3) * ((width - 48) // 3), legend_top + (i // 3) * 28
-        draw.rectangle((x, y + 2, x + 18, y + 20), fill=COLORS[kind], outline="#94a3b8")
-        draw.text((x + 28, y), label, font=font(19), fill="#526273")
+    legend = [(COLORS[kind], label) for kind, label in LABELS.items()]
+    legend_columns = [legend[column::3] for column in range(3)]
+    if has_changes:
+        legend_columns.append([(CHANGE_COLORS[kind], label) for kind, label in CHANGE_LABELS.items()])
+    for column, items in enumerate(legend_columns):
+        for row, (colour, label) in enumerate(items):
+            x, y = 24 + column * ((width - 48) // 4), legend_top + row * 28
+            draw.rectangle((x, y + 2, x + 18, y + 20), fill=colour, outline="#94a3b8")
+            draw.text((x + 28, y), label, font=font(19), fill="#526273")
     draw.text(
         (24, detail_top - 38),
         "Час відключень за групами",

@@ -79,7 +79,7 @@ def select_page(data, offset=0, personal=False, scope="auto", page=0):
     )
 
 
-def render_page(view, *, now=None):
+def render_page(view, *, now=None, changes=None):
     """Keep every group's full day on one line, with explicit interval labels."""
     if not view.rows:
         raise ValueError("No groups confirmed for this view")
@@ -92,4 +92,5 @@ def render_page(view, *, now=None):
         page=(view.page, view.pages),
         now=now,
         general=view.scope == "general",
+        changes=changes,
     )

@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+- Automatic schedule images highlight added outage time in pale red and cancelled time in pale green, including partial hours. The bot compares confirmed intervals for the same profile, recipient, group and date. Highlights survive time marker updates and restarts. The first image, missing data and forecasts never trigger a change highlight.
+
 ## [0.5.0-rc9] - 2026-11-10
 
 **Regular GitHub release**, without the Pre-release flag. Requires Home Assistant 2026.3.0+. Status automation actions require **DTEK Monitor 2.0.0-rc8 + DTEK Telegram Bot 0.5.0-rc9**. Existing features retain their earlier compatibility.

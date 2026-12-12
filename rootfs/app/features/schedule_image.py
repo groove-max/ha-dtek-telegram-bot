@@ -5,6 +5,7 @@ import asyncio
 from features.base import Feature
 from schedule_attachments import fetch_grid, render_day_images
 from schedule_image_state import image_binding, image_content_hash
+from schedule_diff import day_snapshot, image_comparison
 from schedule_notifications import notification_lock
 from utils import now_kyiv
 
@@ -59,7 +60,9 @@ class ScheduleImageFeature(Feature):
                 content_hash = image_content_hash(data, offset, personal)
                 if record['next_attempt'] > now.timestamp() and content_hash == record['content_hash']:
                     return
-                pages = await render_day_images(data, offset, personal, now)
+                snapshot = day_snapshot(data, offset)
+                changes, baseline = image_comparison(record, snapshot, image_binding(self.config))
+                pages = await render_day_images(data, offset, personal, now, changes)
                 if len(pages) != len(record['ids']):
                     return  # Never truncate an album or add new messages on a timer.
             # Separate the normal image interval from failure/Telegram backoff.
@@ -80,7 +83,7 @@ class ScheduleImageFeature(Feature):
                 if result != 'ok':
                     store.defer(record, now_kyiv().timestamp() + max(interval, delay))
                     return
-            store.applied(record, content_hash, now_kyiv().timestamp() + interval)
+            store.applied(record, content_hash, now_kyiv().timestamp() + interval, snapshot, baseline)
         except Exception as exc:
             store.defer(record, now_kyiv().timestamp() + interval)
             self.log.warning('Schedule image refresh paused (%s)', type(exc).__name__)

@@ -10,6 +10,7 @@ from schedule_pages import select_page, render_page
 from utils import now_kyiv, format_date, format_datetime
 from provider_notice import caption_notice, configured_grid
 from schedule_image_state import image_binding, image_content_hash
+from schedule_diff import day_snapshot, image_comparison
 
 
 async def building_grid_entity(ha, profile):
@@ -31,12 +32,12 @@ async def fetch_grid(ha, profile):
     return configured_grid(data, profile)
 
 
-async def render_day_images(data, offset, personal, now):
+async def render_day_images(data, offset, personal, now, changes=None):
     first = select_page(data, offset, personal, "all")
     pages = []
     for page in range(first.pages):
         view = select_page(data, offset, personal, "all", page)
-        png = await asyncio.to_thread(render_page, view, now=now)
+        png = await asyncio.to_thread(render_page, view, now=now, changes=changes)
         caption = f"📊 Усі групи · {format_date(view.day['date'])}"
         if first.pages > 1:
             caption += f" · {page + 1}/{first.pages}"
@@ -88,14 +89,19 @@ async def attach_schedule(feature, message_id, events, previous):
             for offset, day in enumerate(data.get("days", [])[:2]):
                 if day.get("date") not in dates:
                     continue
-                pages = await render_day_images(data, offset, personal, now)
-                albums.append((day["date"], pages, image_content_hash(data, offset, personal)))
+                snapshot = day_snapshot(data, offset)
+                journal = getattr(feature.tg, "journal", None)
+                record = (journal.schedule_images.get(feature.effective_telegram_chat_id, feature.profile_key, day["date"])
+                          if journal else None)
+                changes, baseline = image_comparison(record, snapshot, image_binding(feature.config))
+                pages = await render_day_images(data, offset, personal, now, changes)
+                albums.append((day["date"], pages, image_content_hash(data, offset, personal), snapshot, baseline))
     except Exception as exc:
         feature.log.warning("Schedule image unavailable; text retained (%s)", type(exc).__name__)
         return True
 
     complete = True
-    for day, pages, content_hash in albums:
+    for day, pages, content_hash, snapshot, baseline in albums:
         try:
             if not await current():
                 return True
@@ -106,6 +112,7 @@ async def attach_schedule(feature, message_id, events, previous):
                 disable_notification=True,
                 schedule={"date": day, "binding": image_binding(feature.config), "groups": list(expected[0]),
                           "content_hash": content_hash,
+                          "snapshot": snapshot, "baseline": baseline,
                           "interval": getattr(getattr(feature.config, "schedule_image", None), "update_interval", 300)},
                 context={"feature": feature.name, "address": feature.profile_key, "stream": f"grid:{day}"},
             )

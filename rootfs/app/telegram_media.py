@@ -55,7 +55,8 @@ async def send_schedule_images(service, images, *, chat_id, reply_to, delivery_k
         if schedule:
             journal.schedule_images.remember(chat, context['address'], schedule['date'],
                 schedule['binding'], [msg.message_id for msg in messages], schedule['groups'],
-                schedule.get('interval', 300), schedule.get('content_hash', ''))
+                schedule.get('interval', 300), schedule.get('content_hash', ''),
+                snapshot=schedule.get('snapshot'), baseline=schedule.get('baseline'))
         journal.finish_delivery(key, "ok", result.message_id)
         return True
     except Exception as exc:

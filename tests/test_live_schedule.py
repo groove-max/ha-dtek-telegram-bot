@@ -233,6 +233,39 @@ class LiveScheduleTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.gather(self.feature.on_tick(), self.feature.on_state_change('entity', {}, {}))
         self.assertEqual(self.tg.edit_schedule_image.await_count, 2)
 
+    async def test_highlight_persists_on_timer_restart_and_next_revision(self):
+        await self.feature.on_tick()  # First image is a baseline, not an addition.
+        self.assertEqual(self.render.await_args.args[4], {})
+        self.fetch.return_value["days"][0]["rows"][0]["cells"][0] = "outage"
+        await self.feature.on_tick()
+        changes = {"GPV1.1": [{"start": 0, "end": 30, "kind": "added"}]}
+        self.assertEqual(self.render.await_args.args[4], changes)
+        self.journal.close()
+        self.journal = DeliveryJournal(self.path)
+        self.tg.journal = self.journal
+        self.clock.return_value = NOW + timedelta(minutes=5)
+        await self.feature.on_tick()
+        self.assertEqual(self.render.await_args.args[4], changes)
+        self.fetch.return_value["days"][0]["rows"][0]["cells"][1] = "outage"
+        await self.feature.on_tick()
+        self.assertEqual(
+            self.render.await_args.args[4], {"GPV1.1": [{"start": 30, "end": 60, "kind": "added"}]}
+        )
+
+    async def test_failed_album_edit_does_not_advance_comparison(self):
+        await self.feature.on_tick()
+        old = self.store.latest("123", "demo", "2026-11-06")["snapshot"]
+        self.fetch.return_value["days"][0]["rows"][0]["cells"][0] = "outage"
+        self.tg.edit_schedule_image.side_effect = [("ok", 0), ("retry", 60)]
+        await self.feature.on_tick()
+        self.assertEqual(self.store.latest("123", "demo", "2026-11-06")["snapshot"], old)
+        changes = self.render.await_args.args[4]
+        self.tg.edit_schedule_image.side_effect = None
+        self.clock.return_value = NOW + timedelta(minutes=5)
+        await self.feature.on_tick()
+        self.assertEqual(self.render.await_args.args[4], changes)
+        self.assertEqual(self.store.latest("123", "demo", "2026-11-06")["baseline"], old)
+
     async def test_revision_change_during_render_does_not_delay_new_snapshot(self):
         async def render(*args):
             self.feature._schedule_revision = lambda: 'v2'
